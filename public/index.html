@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PM 项目管理系统 v2.0</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/dayjs"></script>
+<style>
+:root {
+  --bg: #f0f2f5; --card: #fff; --primary: #4f46e5; --primary-light: #eef2ff;
+  --danger: #ef4444; --warning: #f59e0b; --success: #10b981;
+  --text: #1e293b; --text2: #64748b; --border: #e2e8f0;
+  --shadow: 0 1px 3px rgba(0,0,0,.08); --radius: 8px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+button { cursor:pointer; border:none; border-radius:var(--radius); padding:8px 16px; font-size:14px; transition:.15s; }
+button:hover { opacity:.85; }
+input, textarea, select { border:1px solid var(--border); border-radius:var(--radius); padding:8px 12px; font-size:14px; outline:none; width:100%; }
+input:focus, textarea:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-light); }
+select { background:#fff; }
+
+.app-header { background:var(--card); border-bottom:1px solid var(--border); padding:0 24px; display:flex; align-items:center; height:56px; gap:24px; position:sticky; top:0; z-index:50; }
+.app-header h1 { font-size:18px; font-weight:700; white-space:nowrap; }
+.tab-nav { display:flex; gap:4px; }
+.tab-btn { padding:8px 18px; border-radius:6px; font-size:14px; background:transparent; color:var(--text2); }
+.tab-btn:hover { background:var(--bg); }
+.tab-btn.active { background:var(--primary); color:#fff; }
+.header-actions { margin-left:auto; display:flex; gap:8px; align-items:center; }
+.main-content { max-width:1400px; margin:0 auto; padding:20px 24px; }
+
+.card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; }
+.card-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; }
+.stat-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:20px; }
+.stat-card { background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px 20px; }
+.stat-card .stat-num { font-size:28px; font-weight:700; }
+.stat-card .stat-label { font-size:13px; color:var(--text2); margin-top:4px; }
+
+.badge { font-size:12px; padding:2px 8px; border-radius:12px; font-weight:500; display:inline-block; }
+.badge-pending { background:#f1f5f9; color:#475569; }
+.badge-in_progress { background:#dbeafe; color:#1e40af; }
+.badge-completed { background:#dcfce7; color:#166534; }
+.badge-cancelled { background:#fee2e2; color:#991b1b; }
+.badge-paused { background:#fef3c7; color:#92400e; }
+
+.btn-primary { background:var(--primary); color:#fff; }
+.btn-danger { background:var(--danger); color:#fff; }
+.btn-success { background:var(--success); color:#fff; }
+.btn-sm { padding:4px 10px; font-size:12px; }
+
+.kanban-board { display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; overflow-x:auto; }
+.kanban-col { background:var(--bg); border-radius:var(--radius); padding:12px; min-height:300px; }
+.kanban-col.drag-over { outline:2px dashed var(--primary); outline-offset:-2px; }
+.kanban-col-header { font-weight:600; font-size:14px; padding-bottom:8px; margin-bottom:8px; border-bottom:2px solid var(--border); display:flex; justify-content:space-between; }
+.kanban-card { background:var(--card); border-radius:6px; padding:10px 12px; margin-bottom:8px; box-shadow:var(--shadow); cursor:grab; border-left:3px solid transparent; font-size:13px; }
+.kanban-card:active { cursor:grabbing; }
+.kanban-card.dragging { opacity:.4; }
+.kanban-card .card-meta { font-size:11px; color:var(--text2); margin-top:4px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.kanban-card .progress-bar { height:4px; background:#f1f5f9; border-radius:2px; margin-top:6px; overflow:hidden; }
+.kanban-card .progress-bar div { height:100%; border-radius:2px; transition:width .3s; }
+
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th { text-align:left; padding:10px 12px; background:var(--bg); font-weight:600; cursor:pointer; white-space:nowrap; user-select:none; }
+td { padding:8px 12px; border-bottom:1px solid var(--border); }
+tr:hover td { background:#f8fafc; }
+.cell-input { width:100%; padding:4px 6px !important; font-size:13px; }
+
+.timeline-wrap { overflow-x:auto; }
+.timeline-track { position:relative; height:36px; background:#f1f5f9; border-radius:4px; margin-bottom:8px; }
+.timeline-bar { position:absolute; top:4px; height:28px; border-radius:4px; display:flex; align-items:center; padding:0 8px; font-size:11px; color:#fff; white-space:nowrap; overflow:hidden; }
+.timeline-today { position:absolute; top:0; width:2px; height:100%; background:var(--danger); z-index:2; }
+
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; z-index:100; }
+.modal-box { background:var(--card); border-radius:12px; padding:24px; width:520px; max-height:80vh; overflow-y:auto; box-shadow:0 8px 30px rgba(0,0,0,.15); }
+.modal-box h3 { margin-bottom:16px; }
+.form-row { display:flex; gap:8px; }
+.form-row>* { flex:1; }
+.form-group { margin-bottom:12px; }
+.form-group label { display:block; font-size:13px; font-weight:500; margin-bottom:4px; color:var(--text2); }
+
+.ai-float { position:fixed; bottom:24px; right:24px; z-index:100; width:56px; height:56px; border-radius:50%; background:var(--primary); color:#fff; font-size:24px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 16px rgba(79,70,229,.4); }
+.ai-panel { position:fixed; bottom:90px; right:24px; width:420px; max-height:70vh; background:var(--card); border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.15); z-index:99; display:flex; flex-direction:column; overflow:hidden; }
+.ai-panel-header { padding:14px 16px; border-bottom:1px solid var(--border); font-weight:600; display:flex; justify-content:space-between; }
+.ai-panel-body { flex:1; overflow-y:auto; padding:16px; max-height:400px; }
+.ai-msg { margin-bottom:12px; }
+.ai-msg-user { text-align:right; }
+.ai-msg-user span { background:var(--primary); color:#fff; border-radius:8px; padding:8px 12px; display:inline-block; max-width:80%; text-align:left; }
+.ai-op { padding:8px 12px; border-radius:6px; margin:6px 0; font-size:13px; }
+.ai-op-create { border-left:3px solid var(--success); background:#f0fdf4; }
+.ai-op-update { border-left:3px solid var(--warning); background:#fffbeb; }
+.ai-op-delete { border-left:3px solid var(--danger); background:#fef2f2; }
+.ai-op-clarify { border-left:3px solid var(--primary); background:#eef2ff; }
+.ai-panel-footer { padding:12px 16px; border-top:1px solid var(--border); display:flex; gap:8px; }
+.ai-panel-footer textarea { resize:none; height:40px; }
+
+.toast-box { position:fixed; top:24px; right:24px; z-index:200; display:flex; flex-direction:column; gap:8px; }
+.toast { padding:12px 18px; border-radius:8px; color:#fff; font-size:14px; animation:slideIn .3s; box-shadow:0 4px 12px rgba(0,0,0,.15); }
+.toast-info { background:var(--primary); }
+.toast-success { background:var(--success); }
+.toast-error { background:var(--danger); }
+@keyframes slideIn { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+
+.text-danger { color:var(--danger); }
+.text-success { color:var(--success); }
+.text-warning { color:var(--warning); }
+.risk-tag { font-size:11px; padding:2px 6px; border-radius:4px; }
+.risk-overdue { background:#fee2e2; color:#991b1b; }
+.risk-warning { background:#fef3c7; color:#92400e; }
+.empty { text-align:center; padding:48px; color:var(--text2); }
+.empty-icon { font-size:48px; margin-bottom:12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Header -->
+  <header class="app-header">
+    <h1>PM 管理 v2.0</h1>
+    <div class="tab-nav">
+      <button v-for="t in tabs" :key="t.id" class="tab-btn" :class="{active: activeTab===t.id}" @click="activeTab=t.id">{{ t.label }}</button>
+    </div>
+    <div class="header-actions">
+      <button class="btn-primary" @click="openProjectModal()">+ 新项目</button>
+      <button @click="openGroupModal()">项目组</button>
+      <button @click="triggerImport()">导入Excel</button>
+      <button @click="exportExcel()">导出Excel</button>
+      <input type="file" ref="importFile" accept=".xlsx,.xls" style="display:none" @change="handleImport">
+    </div>
+  </header>
+
+  <main class="main-content">
+    <!-- 仪表盘 -->
+    <div v-if="activeTab==='dashboard'">
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="stat-num">{{ store.stats.projects?.active || 0 }}</div>
+          <div class="stat-label">进行中项目</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">{{ store.stats.projects?.total || 0 }}</div>
+          <div class="stat-label">项目总数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">{{ store.tasks.length }}</div>
+          <div class="stat-label">任务总数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num text-danger">{{ store.stats.overdueTasks?.length || 0 }}</div>
+          <div class="stat-label text-danger">逾期任务</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num text-warning">{{ store.stats.atRiskTasks?.length || 0 }}</div>
+          <div class="stat-label text-warning">风险任务</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num text-danger">{{ store.stats.overdueProjects?.length || 0 }}</div>
+          <div class="stat-label text-danger">逾期项目</div>
+        </div>
+      </div>
+
+      <div class="card-grid">
+        <div class="card" v-for="p in store.projects" :key="p.id" style="cursor:pointer" @click="goToProject(p)">
+          <div style="display:flex;justify-content:space-between;align-items:start">
+            <div>
+              <strong>{{ p.name }}</strong>
+              <span v-if="p.group_name" style="font-size:12px;color:var(--text2);margin-left:6px">{{ p.group_name }}</span>
+            </div>
+            <span class="badge" :style="{background:projectStatusColor(p.status),color:'#fff'}">{{ projectStatusLabel(p.status) }}</span>
+          </div>
+          <div style="font-size:13px;color:var(--text2);margin-top:6px">{{ p.description || '暂无描述' }}</div>
+          <div style="font-size:12px;margin-top:8px;display:flex;gap:12px;color:var(--text2)">
+            <span>👤 {{ p.owner || '-' }}</span>
+            <span v-if="p.start_date">📅 {{ p.start_date }} ~ {{ p.end_date }}</span>
+          </div>
+          <div style="margin-top:10px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:4px">
+              <span>总进度 {{ projectProgress(p.id) }}%</span>
+              <span>{{ projectEstimatedDays(p.id) }} 人天</span>
+            </div>
+            <div style="height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden">
+              <div :style="{width:projectProgress(p.id)+'%',height:'100%',borderRadius:'3px',background:projectProgress(p.id)>=100?'var(--success)':'var(--primary)'}"></div>
+            </div>
+            <!-- 各阶段进度 -->
+            <div style="display:flex;gap:4px;margin-top:6px">
+              <div v-for="s in stageProgress(p.id)" :key="s.type" style="flex:1" :title="s.label + ': ' + s.progress + '% (' + s.tasks + '个任务, ' + s.earned + '/' + s.estimated + '人天)'">
+                <div style="font-size:10px;color:var(--text2);text-align:center;margin-bottom:2px">{{ s.label }}</div>
+                <div style="height:4px;background:#f1f5f9;border-radius:2px;overflow:hidden">
+                  <div :style="{width:s.progress+'%',height:'100%',borderRadius:'2px',background:taskTypeColor(s.type)}"></div>
+                </div>
+                <div style="font-size:10px;color:var(--text2);text-align:center;margin-top:1px">{{ s.progress }}%</div>
+              </div>
+            </div>
+          </div>
+          <div v-if="phaseRecommendation(p)" style="margin-top:8px;font-size:12px;background:#fef3c7;padding:4px 8px;border-radius:4px">
+            💡 建议推进到 {{ projectStatusLabel(phaseRecommendation(p).recommend) }}
+          </div>
+        </div>
+      </div>
+      <div class="empty" v-if="store.projects.length===0">
+        <div class="empty-icon">📋</div><p>暂无项目，点击"+ 新项目"创建</p>
+      </div>
+
+      <!-- 风险区域 -->
+      <div v-if="store.stats.behindSchedule?.length" style="margin-top:20px">
+        <h3 style="margin-bottom:12px">⚠️ 进度落后项目</h3>
+        <div class="card" v-for="b in store.stats.behindSchedule" :key="b.id" style="margin-bottom:8px;border-left:3px solid var(--danger)">
+          <div style="display:flex;justify-content:space-between">
+            <strong>{{ b.name }}</strong>
+            <span style="font-size:13px">实际 {{ b.progress }}% / 预期 {{ b.expectedProgress }}% (落后 {{ b.gap }}%)</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="store.stats.overdueTasks?.length" style="margin-top:20px">
+        <h3 style="margin-bottom:12px;color:var(--danger)">🔴 逾期任务</h3>
+        <div class="card" v-for="t in store.stats.overdueTasks.slice(0, 5)" :key="t.id" style="margin-bottom:6px;font-size:13px">
+          <strong>{{ t.title }}</strong> — {{ t.project_name }} / {{ t.assignee || '未分配' }} — 截止 {{ t.due_date }}
+        </div>
+      </div>
+    </div>
+
+    <!-- 看板 -->
+    <div v-if="activeTab==='kanban'">
+      <div style="margin-bottom:16px;display:flex;gap:12px;align-items:center">
+        <select v-model="kanbanProjectId" @change="loadKanban()" style="width:200px">
+          <option :value="null">全部项目</option>
+          <option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+        <select v-model="kanbanGroupId" @change="loadKanban()" style="width:200px" v-if="store.groups.length">
+          <option :value="null">全部项目组</option>
+          <option v-for="g in store.groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+      </div>
+      <div class="kanban-board">
+        <div class="kanban-col" v-for="col in kanbanCols" :key="col.status"
+             :class="{'drag-over': dragOverCol===col.status}"
+             @dragover.prevent @dragenter.prevent="dragOverCol=col.status"
+             @dragleave="dragOverCol=null" @drop="onDrop($event, col.status)">
+          <div class="kanban-col-header">
+            <span>{{ col.label }}</span>
+            <span class="badge" :class="'badge-'+col.status">{{ kanbanTasks[col.status]?.length || 0 }}</span>
+          </div>
+          <div class="kanban-card" v-for="t in kanbanTasks[col.status]" :key="t.id"
+               :class="{'dragging': dragTask?.id===t.id}"
+               draggable="true"
+               @dragstart="onDragStart($event, t)"
+               @dragend="dragTask=null;dragOverCol=null"
+               @click="openTaskModal(t)"
+               :style="{borderLeftColor: taskTypeColor(t.type) || 'var(--primary)'}">
+            <div style="font-weight:500">{{ t.title }}</div>
+            <div class="card-meta">
+              <span class="badge" :style="{background:taskTypeColor(t.type),color:'#fff',fontSize:'10px'}">{{ taskTypeLabel(t.type) }}</span>
+              <span v-if="t.assignee">{{ t.assignee }}</span>
+              <span v-if="t.due_date">{{ t.due_date }}</span>
+            </div>
+            <div class="progress-bar"><div :style="{width:taskProgress(t)+'%',background:progressColor(taskProgress(t))}"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 任务列表 -->
+    <div v-if="activeTab==='tasklist'">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <select v-model="filters.project_id" @change="loadTasks()" style="width:160px">
+          <option value="">全部项目</option>
+          <option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+        <select v-model="filters.status" @change="loadTasks()" style="width:120px">
+          <option value="">全部状态</option>
+          <option v-for="s in config.taskStatuses" :key="s.key" :value="s.key">{{ s.label }}</option>
+        </select>
+        <select v-model="filters.type" @change="loadTasks()" style="width:120px">
+          <option value="">全部类型</option>
+          <option v-for="t in config.taskTypes" :key="t.key" :value="t.key">{{ t.label }}</option>
+        </select>
+        <select v-model="filters.assignee" @change="loadTasks()" style="width:100px">
+          <option value="">全部负责人</option>
+          <option v-for="a in uniqueAssignees" :key="a" :value="a">{{ a }}</option>
+        </select>
+        <select v-model="filters.priority" @change="loadTasks()" style="width:100px">
+          <option value="">全部优先级</option>
+          <option v-for="p in config.taskPriorities" :key="p.key" :value="p.key">{{ p.label }}</option>
+        </select>
+        <input v-model="filters.search" @input="debounceLoadTasks()" placeholder="搜索..." style="width:200px">
+        <button class="btn-primary" @click="openTaskModal()">+ 新任务</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th @click="toggleSort('title')">任务名称{{ sortIcon('title') }}</th>
+              <th @click="toggleSort('project_name')">所属项目{{ sortIcon('project_name') }}</th>
+              <th>所属功能</th>
+              <th>类型</th>
+              <th @click="toggleSort('assignee')">负责人{{ sortIcon('assignee') }}</th>
+              <th @click="toggleSort('priority')">优先级{{ sortIcon('priority') }}</th>
+              <th @click="toggleSort('status')">状态{{ sortIcon('status') }}</th>
+              <th>预计人天</th>
+              <th>已花费</th>
+              <th>进度</th>
+              <th @click="toggleSort('due_date')">截止日期{{ sortIcon('due_date') }}</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="t in sortedTasks" :key="t.id" :class="{'text-danger': isTaskOverdue(t)}">
+              <td @dblclick="startInlineEdit('title',t)"><span v-if="editingCell!=='title'+t.id">{{ t.title }}</span><input v-else class="cell-input" v-model="editVal" @blur="saveInlineEdit(t,'title')" @keydown.enter="saveInlineEdit(t,'title')" @keydown.escape="cancelInlineEdit()"></td>
+              <td>{{ t.project_name }}</td>
+              <td>{{ t.feature_name || '-' }}</td>
+              <td><span class="badge" :style="{background:taskTypeColor(t.type),color:'#fff'}">{{ taskTypeLabel(t.type) }}</span></td>
+              <td @dblclick="startInlineEdit('assignee',t)"><span v-if="editingCell!=='assignee'+t.id">{{ t.assignee || '-' }}</span><input v-else class="cell-input" v-model="editVal" @blur="saveInlineEdit(t,'assignee')" @keydown.enter="saveInlineEdit(t,'assignee')" @keydown.escape="cancelInlineEdit()"></td>
+              <td @dblclick="startInlinePriorityEdit(t)"><span v-if="editingCell!=='priority'+t.id"><span class="badge" :style="{background:priorityColor(t.priority)}">{{ priorityLabel(t.priority) }}</span></span><select v-else v-model="editVal" @blur="saveInlineEdit(t,'priority')" @keydown.enter="saveInlineEdit(t,'priority')" @keydown.escape="cancelInlineEdit()"><option v-for="pr in config.taskPriorities" :key="pr.key" :value="pr.key">{{ pr.label }}</option></select></td>
+              <td @dblclick="startInlineStatusEdit(t)"><span v-if="editingCell!=='status'+t.id"><span class="badge" :class="'badge-'+t.status">{{ taskStatusLabel(t.status) }}</span></span><select v-else v-model="editVal" @blur="saveInlineEdit(t,'status')" @keydown.enter="saveInlineEdit(t,'status')" @keydown.escape="cancelInlineEdit()"><option v-for="s in config.taskStatuses" :key="s.key" :value="s.key">{{ s.label }}</option></select></td>
+              <td @dblclick="startInlineEdit('estimated_days',t)"><span v-if="editingCell!=='estimated_days'+t.id">{{ t.estimated_days }}</span><input v-else class="cell-input" type="number" step="0.5" v-model="editVal" @blur="saveInlineEdit(t,'estimated_days')" @keydown.enter="saveInlineEdit(t,'estimated_days')" @keydown.escape="cancelInlineEdit()"></td>
+              <td @dblclick="startInlineEdit('actual_days',t)"><span v-if="editingCell!=='actual_days'+t.id">{{ t.actual_days }}</span><input v-else class="cell-input" type="number" step="0.5" v-model="editVal" @blur="saveInlineEdit(t,'actual_days')" @keydown.enter="saveInlineEdit(t,'actual_days')" @keydown.escape="cancelInlineEdit()"></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <div style="flex:1;height:5px;background:#f1f5f9;border-radius:3px;overflow:hidden">
+                    <div :style="{width:taskProgress(t)+'%',height:'100%',borderRadius:'3px',background:progressColor(taskProgress(t))}"></div>
+                  </div>
+                  <span style="font-size:12px;width:35px;text-align:right">{{ taskProgress(t) }}%</span>
+                </div>
+              </td>
+              <td :class="{'text-danger': isTaskOverdue(t)}">{{ t.due_date || '-' }}
+                <span v-if="isTaskOverdue(t)" class="risk-tag risk-overdue">逾期</span>
+                <span v-else-if="isTaskAtRisk(t)" class="risk-tag risk-warning">风险</span>
+              </td>
+              <td>
+                <button class="btn-sm btn-primary" @click="openTaskModal(t)">编辑</button>
+                <button class="btn-sm btn-danger" @click="deleteTask(t.id)" style="margin-left:4px">删除</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 项目列表 -->
+    <div v-if="activeTab==='projects'">
+      <div style="margin-bottom:16px;display:flex;gap:12px;align-items:center">
+        <select v-model="projListGroupFilter" @change="loadAll()" style="width:160px">
+          <option value="">全部项目组</option>
+          <option v-for="g in store.groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+        </select>
+        <button class="btn-primary" @click="openProjectModal()">+ 新项目</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>项目名称</th>
+              <th>项目组</th>
+              <th>状态</th>
+              <th>负责人</th>
+              <th>日期范围</th>
+              <th>进度</th>
+              <th>功能数</th>
+              <th>任务数</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="p in filteredProjectList" :key="p.id">
+              <td><strong>{{ p.name }}</strong></td>
+              <td>{{ p.group_name || '-' }}</td>
+              <td><span class="badge" :style="{background:projectStatusColor(p.status),color:'#fff'}">{{ projectStatusLabel(p.status) }}</span></td>
+              <td>{{ p.owner || '-' }}</td>
+              <td style="font-size:12px">{{ p.start_date || '?' }} ~ {{ p.end_date || '?' }}</td>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <div style="flex:1;height:5px;background:#f1f5f9;border-radius:3px;overflow:hidden;min-width:60px">
+                    <div :style="{width:projectProgress(p.id)+'%',height:'100%',borderRadius:'3px',background:progressColor(projectProgress(p.id))}"></div>
+                  </div>
+                  <span style="font-size:12px;width:32px;text-align:right">{{ projectProgress(p.id) }}%</span>
+                </div>
+              </td>
+              <td>{{ projectFeatureCount(p.id) }}</td>
+              <td>{{ projectTaskCount(p.id) }}</td>
+              <td>
+                <button class="btn-sm btn-primary" @click="openFeatureManageModal(p)">功能</button>
+                <button class="btn-sm" @click="openProjectModal(p)" style="margin-left:2px">编辑</button>
+                <button class="btn-sm btn-danger" @click="deleteProject(p.id)" style="margin-left:2px">删除</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="empty" v-if="filteredProjectList.length===0">
+        <div class="empty-icon">📋</div><p>暂无项目，点击"+ 新项目"创建</p>
+      </div>
+    </div>
+
+    <!-- 里程碑 -->
+    <div v-if="activeTab==='milestones'">
+      <div style="margin-bottom:16px;display:flex;gap:12px">
+        <select v-model="msProjectId" @change="loadMilestones()" style="width:200px">
+          <option :value="null">全部项目</option>
+          <option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+        <button class="btn-primary" @click="openMsModal()">+ 新里程碑</button>
+      </div>
+      <div v-if="store.milestones.length===0" class="empty"><div class="empty-icon">🎯</div><p>暂无里程碑</p></div>
+      <div v-else>
+        <div class="timeline-wrap" style="padding-left:180px">
+          <div v-if="timelineRange" style="display:flex;margin-bottom:8px">
+            <div v-for="m in timelineMonths" :key="m" style="flex:1;text-align:center;font-size:11px;color:var(--text2)">{{ m }}</div>
+          </div>
+          <div v-for="ms in store.milestones" :key="ms.id" style="position:relative;margin-bottom:4px">
+            <div style="position:absolute;left:-180px;width:170px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:36px" :title="ms.name">{{ ms.name }} <span style="font-size:11px;color:var(--text2)">({{ ms.project_name }})</span></div>
+            <div class="timeline-track">
+              <div class="timeline-today" v-if="todayPercent>=0&&todayPercent<=100" :style="{left:todayPercent+'%'}"></div>
+              <div class="timeline-bar" :style="msBarStyle(ms)">{{ ms.date }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- AI -->
+  <button class="ai-float" @click="toggleAiPanel()" :title="'AI 助手 (Ctrl+Shift+A)'">🤖</button>
+  <div class="ai-panel" v-if="aiPanelOpen">
+    <div class="ai-panel-header">
+      <span>AI 项目管理助手</span>
+      <button @click="aiPanelOpen=false" style="background:transparent;font-size:18px">&times;</button>
+    </div>
+    <div class="ai-panel-body">
+      <div v-if="aiMessages.length===0" style="font-size:13px;color:var(--text2)">
+        <p>用自然语言管理项目，例如：</p>
+        <p style="margin-top:4px;background:#f1f5f9;padding:8px;border-radius:6px">"支付页面设计完成了，张三的API对接延期到5月20号，新建一个退款测试任务"</p>
+      </div>
+      <div v-for="(msg, mi) in aiMessages" :key="mi">
+        <div class="ai-msg ai-msg-user" v-if="msg.role==='user'"><span>{{ msg.text }}</span></div>
+        <div v-else>
+          <div style="font-size:13px;color:var(--text2);margin-bottom:4px">{{ msg.summary || 'AI 响应' }}</div>
+          <div v-if="msg.error" style="color:var(--danger);font-size:13px">{{ msg.error }}</div>
+          <div v-for="(op, oi) in msg.operations" :key="oi">
+            <div class="ai-op" :class="'ai-op-'+opTypeClass(op)">
+              <div style="font-weight:600">{{ opLabel(op) }}</div>
+              <div v-if="op.current && op.data" style="font-size:12px;color:var(--text2);margin-top:2px">
+                <span v-for="(v,k) in op.data" :key="k" style="margin-right:8px">
+                  {{ k }}: {{ op.current[k] || '-' }} → {{ v }}
+                </span>
+              </div>
+              <div v-if="!op.current && op.data" style="font-size:12px;color:var(--text2);margin-top:2px">
+                <span v-for="(v,k) in op.data" :key="k" style="margin-right:8px">{{ k }}: {{ v }}</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="!msg.applied && hasOps(msg)" style="margin-top:6px">
+            <button class="btn-sm btn-success" @click="applyAiOps(msg, mi)">应用变更</button>
+            <button class="btn-sm" @click="msg.applied=true" style="margin-left:6px">忽略</button>
+          </div>
+          <div v-if="msg.applied" style="font-size:12px;color:var(--success)">已应用</div>
+        </div>
+      </div>
+    </div>
+    <div class="ai-panel-footer">
+      <textarea v-model="aiInput" placeholder="输入指令..." @keydown.enter.exact.prevent="sendAiMsg()"></textarea>
+      <button class="btn-primary" @click="sendAiMsg()" :disabled="aiLoading || !aiInput.trim()" style="flex-shrink:0">发送</button>
+    </div>
+  </div>
+
+  <!-- Modals -->
+  <div class="modal-overlay" v-if="showGroupModal" @click.self="showGroupModal=false">
+    <div class="modal-box">
+      <h3>项目组管理</h3>
+      <div v-if="store.groups.length===0" style="font-size:13px;color:var(--text2);margin-bottom:12px">暂无项目组</div>
+      <div v-for="g in store.groups" :key="g.id" style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div>
+          <strong>{{ g.name }}</strong>
+          <div style="font-size:12px;color:var(--text2)">{{ g.description || '暂无描述' }}</div>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button class="btn-sm" @click="editGroup(g)">编辑</button>
+          <button class="btn-sm btn-danger" @click="deleteGroup(g.id)">删除</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
+        <h4 style="margin-bottom:8px">{{ editingGroup ? '编辑项目组' : '新建项目组' }}</h4>
+        <div class="form-group"><label>名称</label><input v-model="groupForm.name"></div>
+        <div class="form-group"><label>描述</label><textarea v-model="groupForm.description" rows="2"></textarea></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button @click="editingGroup=null;groupForm.name='';groupForm.description=''" v-if="editingGroup">取消编辑</button>
+          <button @click="showGroupModal=false">关闭</button>
+          <button class="btn-primary" @click="saveGroup()">{{ editingGroup ? '更新' : '创建' }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" v-if="showProjectModal" @click.self="showProjectModal=false">
+    <div class="modal-box" style="width:580px">
+      <h3>{{ editingProject ? '编辑项目' : '新建项目' }}</h3>
+      <div class="form-group"><label>名称</label><input v-model="projectForm.name"></div>
+      <div class="form-row">
+        <div class="form-group"><label>所属项目组</label><select v-model="projectForm.group_id"><option :value="null">无</option><option v-for="g in store.groups" :key="g.id" :value="g.id">{{ g.name }}</option></select></div>
+        <div class="form-group"><label>状态</label><select v-model="projectForm.status"><option v-for="s in config.projectStatuses" :key="s.key" :value="s.key">{{ s.label }}</option></select></div>
+      </div>
+      <div class="form-group"><label>描述</label><textarea v-model="projectForm.description" rows="2"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label>开始日期</label><input type="date" v-model="projectForm.start_date"></div>
+        <div class="form-group"><label>结束日期</label><input type="date" v-model="projectForm.end_date"></div>
+      </div>
+      <div class="form-group"><label>负责人</label><input v-model="projectForm.owner"></div>
+
+      <!-- 新建项目时添加初始功能 -->
+      <div v-if="!editingProject" style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
+        <label style="font-size:13px;font-weight:500;color:var(--text2);margin-bottom:8px;display:block">初始功能（可选）</label>
+        <div v-for="(f, idx) in projectForm.features" :key="idx" style="display:flex;gap:6px;margin-bottom:6px;align-items:center">
+          <input v-model="f.name" placeholder="功能名称" style="flex:2;padding:6px 8px;font-size:13px">
+          <select v-model="f.type" style="flex:1;padding:6px 8px;font-size:13px"><option v-for="t in config.taskTypes" :key="t.key" :value="t.key">{{ t.label }}</option></select>
+          <input v-model="f.description" placeholder="描述" style="flex:2;padding:6px 8px;font-size:13px">
+          <button class="btn-sm btn-danger" @click="projectForm.features.splice(idx,1)" style="flex-shrink:0">&times;</button>
+        </div>
+        <button class="btn-sm" @click="projectForm.features.push({name:'',type:'dev',description:''})" style="margin-top:4px">+ 添加功能</button>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+        <button @click="showProjectModal=false">取消</button>
+        <button class="btn-primary" @click="saveProject()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 功能管理模态框 -->
+  <div class="modal-overlay" v-if="showFeatureManage" @click.self="showFeatureManage=false">
+    <div class="modal-box" style="width:600px">
+      <h3>功能管理 — {{ featureManageProject?.name }}</h3>
+      <div v-if="projectFeaturesList.length===0" style="font-size:13px;color:var(--text2);margin-bottom:12px">暂无功能</div>
+      <div v-for="f in projectFeaturesList" :key="f.id" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:12px">
+        <div style="flex:1;min-width:0">
+          <div v-if="editingFeatureId===f.id" style="display:flex;gap:6px">
+            <input v-model="editFeatureForm.name" style="flex:1;padding:4px 8px;font-size:13px" @keydown.enter="saveEditFeature(f)" @keydown.escape="cancelEditFeature()">
+            <select v-model="editFeatureForm.type" style="width:100px;padding:4px 8px;font-size:13px"><option v-for="t in config.taskTypes" :key="t.key" :value="t.key">{{ t.label }}</option></select>
+            <input v-model="editFeatureForm.description" style="flex:1;padding:4px 8px;font-size:13px" placeholder="描述">
+            <button class="btn-sm btn-success" @click="saveEditFeature(f)">保存</button>
+            <button class="btn-sm" @click="cancelEditFeature()">取消</button>
+          </div>
+          <div v-else>
+            <strong>{{ f.name }}</strong>
+            <span class="badge" :style="{background:taskTypeColor(f.type),color:'#fff',marginLeft:'6px'}">{{ taskTypeLabel(f.type) }}</span>
+            <div style="font-size:12px;color:var(--text2)">{{ f.description || '暂无描述' }}</div>
+            <div style="font-size:11px;color:var(--text2);margin-top:2px">
+              任务: {{ featureTaskCount(f.id) }} | 人天: {{ featureEstimatedDays(f.id) }} / {{ featureEarnedDays(f.id) }}
+              <span style="margin-left:8px">进度: {{ featureProgress(f.id) }}%</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0" v-if="editingFeatureId!==f.id">
+          <button class="btn-sm" @click="startEditFeature(f)">编辑</button>
+          <button class="btn-sm btn-danger" @click="deleteFeature(f.id)">删除</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
+        <h4 style="margin-bottom:8px">{{ editingNewFeature ? '编辑功能' : '添加新功能' }}</h4>
+        <div class="form-row">
+          <div class="form-group" style="flex:2"><label>名称</label><input v-model="newFeatureForm.name" @keydown.enter="addFeatureToProject()"></div>
+          <div class="form-group" style="flex:1"><label>类型</label><select v-model="newFeatureForm.type"><option v-for="t in config.taskTypes" :key="t.key" :value="t.key">{{ t.label }}</option></select></div>
+        </div>
+        <div class="form-group"><label>描述</label><input v-model="newFeatureForm.description" placeholder="可选"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button @click="showFeatureManage=false">关闭</button>
+          <button class="btn-primary" @click="addFeatureToProject()">添加功能</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" v-if="showTaskModal" @click.self="showTaskModal=false">
+    <div class="modal-box">
+      <h3>{{ editingTask ? '编辑任务' : '新建任务' }}</h3>
+      <div class="form-group"><label>任务名称</label><input v-model="taskForm.title"></div>
+      <div class="form-row">
+        <div class="form-group"><label>所属项目</label><select v-model="taskForm.project_id"><option :value="null">请选择</option><option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
+        <div class="form-group"><label>所属功能</label><select v-model="taskForm.feature_id"><option :value="null">无</option><option v-for="f in projectFeatures" :key="f.id" :value="f.id">{{ f.name }}</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>任务类型</label><select v-model="taskForm.type"><option v-for="t in config.taskTypes" :key="t.key" :value="t.key">{{ t.label }}</option></select></div>
+        <div class="form-group"><label>执行状态</label><select v-model="taskForm.status"><option v-for="s in config.taskStatuses" :key="s.key" :value="s.key">{{ s.label }}</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>优先级</label><select v-model="taskForm.priority"><option v-for="p in config.taskPriorities" :key="p.key" :value="p.key">{{ p.label }}</option></select></div>
+        <div class="form-group"><label>负责人</label><input v-model="taskForm.assignee"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>预计人天</label><input type="number" step="0.5" min="0" v-model="taskForm.estimated_days"></div>
+        <div class="form-group"><label>已花费人天</label><input type="number" step="0.5" min="0" v-model="taskForm.actual_days"></div>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:8px">
+        进度: {{ taskForm.estimated_days > 0 ? Math.round(taskForm.actual_days / taskForm.estimated_days * 100) : 0 }}%
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>开始日期</label><input type="date" v-model="taskForm.start_date"></div>
+        <div class="form-group"><label>截止日期</label><input type="date" v-model="taskForm.due_date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>关联里程碑</label><select v-model="taskForm.milestone_id"><option :value="null">无</option><option v-for="m in projectMilestones" :key="m.id" :value="m.id">{{ m.name }}</option></select></div>
+      </div>
+      <div class="form-group"><label>备注</label><textarea v-model="taskForm.notes" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+        <button @click="showTaskModal=false">取消</button>
+        <button class="btn-primary" @click="saveTask()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" v-if="showMsModal" @click.self="showMsModal=false">
+    <div class="modal-box">
+      <h3>{{ editingMs ? '编辑里程碑' : '新建里程碑' }}</h3>
+      <div class="form-group"><label>名称</label><input v-model="msForm.name"></div>
+      <div class="form-row">
+        <div class="form-group"><label>所属项目</label><select v-model="msForm.project_id"><option :value="null">请选择</option><option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
+        <div class="form-group"><label>日期</label><input type="date" v-model="msForm.date"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>状态</label><select v-model="msForm.status"><option value="pending">未开始</option><option value="in_progress">进行中</option><option value="completed">已完成</option></select></div>
+      </div>
+      <div class="form-group"><label>交付物</label><textarea v-model="msForm.deliverables" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+        <button @click="showMsModal=false">取消</button>
+        <button class="btn-primary" @click="saveMs()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" v-if="showFeatureModal" @click.self="showFeatureModal=false">
+    <div class="modal-box">
+      <h3>{{ editingFeature ? '编辑功能' : '新建功能' }}</h3>
+      <div class="form-group"><label>名称</label><input v-model="featureForm.name"></div>
+      <div class="form-row">
+        <div class="form-group"><label>所属项目</label><select v-model="featureForm.project_id"><option :value="null">请选择</option><option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.name }}</option></select></div>
+        <div class="form-group"><label>类型</label><select v-model="featureForm.type"><option v-for="t in config.taskTypes" :key="t.key" :value="t.key">{{ t.label }}</option></select></div>
+      </div>
+      <div class="form-group"><label>描述</label><textarea v-model="featureForm.description" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+        <button @click="showFeatureModal=false">取消</button>
+        <button class="btn-primary" @click="saveFeature()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-box">
+    <div class="toast" v-for="t in toasts" :key="t.id" :class="'toast-'+t.type">{{ t.message }}</div>
+  </div>
+</div>
+
+<script>
+const { createApp, ref, reactive, computed, watch, onMounted, nextTick } = Vue;
+
+createApp({
+  setup() {
+    const store = reactive({
+      groups: [], projects: [], features: [], tasks: [], milestones: [],
+      stats: { projects:{}, taskByStatus:[], taskByType:[], overdueTasks:[], atRiskTasks:[], overdueProjects:[], behindSchedule:[], upcomingMilestones:[], assigneeLoad:[], projectProgresses:{}, phaseRecommendations:[] }
+    });
+    const config = reactive({
+      projectStatuses: [], taskStatuses: [], taskTypes: [], taskPriorities: [],
+      completedTaskStatus: 'completed', defaultTaskStatus: 'pending',
+      defaultEstimatedDays: 1, riskConfig: {}
+    });
+
+    const activeTab = ref('dashboard');
+    const tabs = [
+      { id:'dashboard', label:'仪表盘' }, { id:'kanban', label:'看板' },
+      { id:'tasklist', label:'任务列表' }, { id:'projects', label:'项目列表' },
+      { id:'milestones', label:'里程碑' }
+    ];
+    const toasts = ref([]);
+    const notify = (msg, type='info') => {
+      const t = { id:Date.now(), message:msg, type };
+      toasts.value.push(t);
+      setTimeout(() => { toasts.value = toasts.value.filter(x=>x.id!==t.id); }, 4000);
+    };
+
+    // API
+    const api = {
+      async get(url) { const r = await fetch(url); if(!r.ok) throw await r.json(); return r.json(); },
+      async post(url, body) { const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }); if(!r.ok) throw await r.json(); return r.json(); },
+      async put(url, body) { const r = await fetch(url, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }); if(!r.ok) throw await r.json(); return r.json(); },
+      async patch(url, body) { const r = await fetch(url, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) }); if(!r.ok) throw await r.json(); return r.json(); },
+      async del(url) { const r = await fetch(url, { method:'DELETE' }); if(!r.ok) throw await r.json(); return r.json(); },
+    };
+
+    async function loadConfig() {
+      const c = await api.get('/api/config');
+      config.projectStatuses = c.projectStatuses;
+      config.taskStatuses = c.taskStatuses;
+      config.taskTypes = c.taskTypes;
+      config.taskPriorities = c.taskPriorities;
+      config.completedTaskStatus = c.completedTaskStatus;
+      config.defaultTaskStatus = c.defaultTaskStatus;
+      config.defaultEstimatedDays = c.defaultEstimatedDays;
+      config.riskConfig = c.riskConfig;
+    }
+
+    async function loadAll() {
+      try {
+        const [groups, projects, features, tasks, milestones, stats] = await Promise.all([
+          api.get('/api/groups'), api.get('/api/projects'), api.get('/api/features?'), api.get('/api/tasks'),
+          api.get('/api/milestones'), api.get('/api/dashboard/stats')
+        ]);
+        store.groups = groups;
+        store.projects = projects.map(p => ({ ...p, group_name: groups.find(g=>g.id===p.group_id)?.name || '' }));
+        store.features = features;
+        store.tasks = tasks;
+        store.milestones = milestones;
+        store.stats = stats;
+      } catch(e) { notify('数据加载失败: '+e.message, 'error'); }
+    }
+
+    // Helpers
+    function projectStatusLabel(k) { const s = config.projectStatuses.find(x=>x.key===k); return s?s.label:k; }
+    function projectStatusColor(k) { const s = config.projectStatuses.find(x=>x.key===k); return s?s.color:'#94a3b8'; }
+    function taskStatusLabel(k) { const s = config.taskStatuses.find(x=>x.key===k); return s?s.label:k; }
+    function taskTypeLabel(k) { const t = config.taskTypes.find(x=>x.key===k); return t?t.label:k; }
+    function taskTypeColor(k) { const t = config.taskTypes.find(x=>x.key===k); return t?t.color:'#94a3b8'; }
+    function priorityLabel(k) { const p = config.taskPriorities.find(x=>x.key===k); return p?p.label:k; }
+    function priorityColor(k) { const p = config.taskPriorities.find(x=>x.key===k); return p?p.color:'#94a3b8'; }
+    function taskProgress(t) { if (!t.estimated_days || t.estimated_days<=0) return 0; return Math.min(Math.round(t.actual_days/t.estimated_days*100), 100); }
+    function progressColor(pct) { if(pct>=100) return 'var(--success)'; if(pct>=60) return 'var(--primary)'; if(pct>=30) return 'var(--warning)'; return 'var(--danger)'; }
+    function isTaskOverdue(t) { return t.due_date && t.due_date < dayjs().format('YYYY-MM-DD') && t.status!=='completed' && t.status!=='cancelled'; }
+    function isTaskAtRisk(t) { if(!t.due_date || t.status==='completed') return false; const d = dayjs(t.due_date).diff(dayjs(),'day'); return d>=0 && d<=3 && taskProgress(t)<80; }
+
+    function projectProgress(pid) {
+      const p = store.stats.projectProgresses?.[pid];
+      return p ? p.progress : 0;
+    }
+    function projectEstimatedDays(pid) {
+      const p = store.stats.projectProgresses?.[pid];
+      return p ? p.estimated : 0;
+    }
+    function phaseRecommendation(p) {
+      return (store.stats.phaseRecommendations||[]).find(r=>r.project_id===p.id);
+    }
+
+    function featureTaskCount(fid) { return store.tasks.filter(t=>t.feature_id===fid && t.status!=='cancelled').length; }
+    function featureProgress(fid) {
+      const ts = store.tasks.filter(t=>t.feature_id===fid && t.status!=='cancelled');
+      if (ts.length===0) return 0;
+      let est=0, earned=0;
+      for(const t of ts) { if(t.estimated_days>0){ est+=t.estimated_days; earned+=t.estimated_days*Math.min(t.actual_days/t.estimated_days,1); } }
+      return est>0 ? Math.round(earned/est*100) : 0;
+    }
+    function featureEstimatedDays(fid) {
+      return Math.round(store.tasks.filter(t=>t.feature_id===fid&&t.status!=='cancelled').reduce((s,t)=>s+(t.estimated_days||0),0)*10)/10;
+    }
+    function featureEarnedDays(fid) {
+      return Math.round(store.tasks.filter(t=>t.feature_id===fid&&t.status!=='cancelled').reduce((s,t)=>s+(t.actual_days||0),0)*10)/10;
+    }
+
+    // 按任务类型计算各阶段人天加权进度
+    const stageTypes = ['design','dev','test','release'];
+    function stageProgress(pid) {
+      const tasks = store.tasks.filter(t => t.project_id === pid && t.status !== 'cancelled');
+      return stageTypes.map(type => {
+        const typeTasks = tasks.filter(t => t.type === type);
+        if (typeTasks.length === 0) return { type, label: taskTypeLabel(type), progress: 0, tasks: 0, estimated: 0, earned: 0 };
+        let est = 0, earned = 0;
+        for (const t of typeTasks) {
+          if (t.estimated_days > 0) {
+            est += t.estimated_days;
+            earned += t.estimated_days * Math.min((t.actual_days || 0) / t.estimated_days, 1);
+          }
+        }
+        return {
+          type,
+          label: taskTypeLabel(type),
+          progress: est > 0 ? Math.round(earned / est * 100) : 0,
+          tasks: typeTasks.length,
+          estimated: Math.round(est * 10) / 10,
+          earned: Math.round(earned * 10) / 10
+        };
+      });
+    }
+
+    // Kanban
+    const kanbanProjectId = ref(null);
+    const kanbanGroupId = ref(null);
+    const kanbanTasks = reactive({});
+    const dragTask = ref(null);
+    const dragOverCol = ref(null);
+    const kanbanCols = computed(() => config.taskStatuses.map(s=>({status:s.key, label:s.label})));
+
+    async function loadKanban() {
+      let url = '/api/tasks?';
+      if (kanbanProjectId.value) url += 'project_id='+kanbanProjectId.value+'&';
+      if (kanbanGroupId.value) {
+        const gProjects = store.projects.filter(p=>p.group_id===kanbanGroupId.value).map(p=>p.id);
+        if (gProjects.length) url += 'project_id='+gProjects.join('&project_id=')+'&';
+      }
+      const tasks = await api.get(url);
+      config.taskStatuses.forEach(s => { kanbanTasks[s.key] = []; });
+      tasks.forEach(t => {
+        if (kanbanTasks[t.status]) kanbanTasks[t.status].push(t);
+      });
+    }
+
+    function onDragStart(e, t) { dragTask.value = t; e.dataTransfer.effectAllowed = 'move'; }
+    async function onDrop(e, status) {
+      dragOverCol.value = null;
+      const t = dragTask.value;
+      if (!t || t.status===status) return;
+      const src = kanbanTasks[t.status];
+      const idx = src.findIndex(x=>x.id===t.id);
+      if (idx>=0) src.splice(idx,1);
+      t.status = status;
+      t.sort_order = kanbanTasks[status].length;
+      kanbanTasks[status].push(t);
+      dragTask.value = null;
+      try {
+        await api.patch('/api/tasks/'+t.id+'/status', { status, sort_order: t.sort_order });
+      } catch(e) { await loadKanban(); notify('拖拽失败: '+e.message, 'error'); }
+    }
+
+    // Task list
+    const filters = reactive({ project_id:'', status:'', type:'', assignee:'', priority:'', search:'' });
+    const sortField = ref('');
+    const sortDir = ref(1);
+    const editingCell = ref(null);
+    const editVal = ref('');
+    const editField = ref('');
+
+    async function loadTasks() {
+      const params = new URLSearchParams();
+      for(const [k,v] of Object.entries(filters)) if(v) params.set(k,v);
+      const url = '/api/tasks?'+params.toString();
+      store.tasks = await api.get(url);
+    }
+    let debounceTimer;
+    function debounceLoadTasks() { clearTimeout(debounceTimer); debounceTimer = setTimeout(loadTasks, 300); }
+    const uniqueAssignees = computed(() => [...new Set(store.tasks.map(t=>t.assignee).filter(Boolean))].sort());
+
+    const sortedTasks = computed(() => {
+      let arr = [...store.tasks];
+      if (sortField.value) {
+        arr.sort((a,b) => {
+          let va = a[sortField.value]||'', vb = b[sortField.value]||'';
+          if (va < vb) return -1 * sortDir.value;
+          if (va > vb) return 1 * sortDir.value;
+          return 0;
+        });
+      }
+      return arr;
+    });
+    function toggleSort(f) { if(sortField.value===f) sortDir.value*=-1; else { sortField.value=f; sortDir.value=1; } }
+    function sortIcon(f) { return sortField.value===f ? (sortDir.value===1?' ↑':' ↓') : ''; }
+
+    function startInlineEdit(field, t) {
+      editingCell.value = field + t.id;
+      editField.value = field;
+      editVal.value = t[field] || '';
+      nextTick(() => { const el = document.querySelector('.cell-input'); if(el) el.focus(); });
+    }
+    function startInlinePriorityEdit(t) { editingCell.value = 'priority'+t.id; editField.value='priority'; editVal.value=t.priority||'medium'; }
+    function startInlineStatusEdit(t) { editingCell.value = 'status'+t.id; editField.value='status'; editVal.value=t.status; }
+    function cancelInlineEdit() { editingCell.value = null; }
+
+    async function saveInlineEdit(t, field) {
+      const val = editVal.value;
+      editingCell.value = null;
+      if (val === String(t[field]||'')) return;
+      try {
+        const updated = await api.put('/api/tasks/'+t.id, { [field]: val });
+        Object.assign(t, updated);
+      } catch(e) { notify('保存失败: '+e.message, 'error'); }
+    }
+
+    async function deleteTask(id) { if(!confirm('确认删除此任务？')) return; try { await api.del('/api/tasks/'+id); await loadAll(); if(activeTab.value==='kanban') loadKanban(); } catch(e) { notify('删除失败: '+e.message, 'error'); } }
+
+    // Features
+    const featureProjectId = ref(null);
+    const filteredFeatures = computed(() => {
+      if (!featureProjectId.value) return store.features;
+      return store.features.filter(f => f.project_id === featureProjectId.value);
+    });
+    function loadFeatures() { /* rely on filteredFeatures computed */ }
+
+    // Milestones
+    const msProjectId = ref(null);
+    const timelineRange = ref(null);
+    const todayPercent = ref(-1);
+
+    async function loadMilestones() {
+      let url = '/api/milestones';
+      if (msProjectId.value) url += '?project_id='+msProjectId.value;
+      store.milestones = await api.get(url);
+      calcTimeline();
+    }
+    function calcTimeline() {
+      if (store.milestones.length===0) { timelineRange.value=null; return; }
+      const pids = [...new Set(store.milestones.map(m=>m.project_id))];
+      const projects = store.projects.filter(p=>pids.includes(p.id));
+      const starts = projects.map(p=>p.start_date).filter(Boolean).sort();
+      const ends = projects.map(p=>p.end_date).filter(Boolean).sort();
+      if (starts.length===0 || ends.length===0) { timelineRange.value=null; return; }
+      timelineRange.value = { start:starts[0], end:ends[ends.length-1] };
+      const total = dayjs(ends[ends.length-1]).diff(dayjs(starts[0]), 'day');
+      const elapsed = dayjs().diff(dayjs(starts[0]), 'day');
+      todayPercent.value = total>0 ? Math.round(elapsed/total*100) : 0;
+    }
+    const timelineMonths = computed(() => {
+      if (!timelineRange.value) return [];
+      const months = [];
+      let d = dayjs(timelineRange.value.start).startOf('month');
+      const end = dayjs(timelineRange.value.end);
+      while (d.isBefore(end) || d.isSame(end, 'month')) { months.push(d.format('YYYY-MM')); d=d.add(1,'month'); }
+      return months;
+    });
+    function msBarStyle(ms) {
+      if (!timelineRange.value || !ms.date) return { display:'none' };
+      const total = dayjs(timelineRange.value.end).diff(dayjs(timelineRange.value.start), 'day');
+      const left = dayjs(ms.date).diff(dayjs(timelineRange.value.start), 'day');
+      const w = ms.status==='in_progress'?8:ms.status==='pending'?3:5;
+      const color = ms.status==='completed'?'var(--success)':ms.status==='in_progress'?'var(--primary)':'#94a3b8';
+      return { left:(left/total*100)+'%', width:w+'%', background:color };
+    }
+
+    // Modals
+    const showGroupModal = ref(false); const editingGroup = ref(null);
+    const groupForm = reactive({ name:'', description:'' });
+    function openGroupModal(g) {
+      editingGroup.value=null; groupForm.name=''; groupForm.description='';
+      showGroupModal.value=true;
+    }
+    function editGroup(g) {
+      editingGroup.value=g; groupForm.name=g.name; groupForm.description=g.description||'';
+    }
+    async function deleteGroup(id) {
+      if (!confirm('删除项目组将同时取消关联项目的归属，确定删除？')) return;
+      try { await api.del('/api/groups/'+id); await loadAll(); notify('已删除','success'); }
+      catch(e) { notify('删除失败: '+e.message,'error'); }
+    }
+    async function saveGroup() {
+      if (!groupForm.name.trim()) return notify('名称不能为空','error');
+      try {
+        if (editingGroup.value) {
+          const u = await api.put('/api/groups/'+editingGroup.value.id, { name: groupForm.name.trim(), description: groupForm.description });
+          Object.assign(editingGroup.value, u);
+          editingGroup.value=null; groupForm.name=''; groupForm.description='';
+        } else { await api.post('/api/groups', { name: groupForm.name.trim(), description: groupForm.description }); groupForm.name=''; groupForm.description=''; }
+        await loadAll();
+      } catch(e) { notify('保存失败: '+e.message, 'error'); }
+    }
+
+    const showProjectModal = ref(false); const editingProject = ref(null);
+    const projectForm = reactive({ group_id:null, name:'', description:'', status:'research', start_date:'', end_date:'', owner:'', features:[] });
+    const projListGroupFilter = ref('');
+    const filteredProjectList = computed(() => {
+      if (!projListGroupFilter.value) return store.projects;
+      return store.projects.filter(p => p.group_id === projListGroupFilter.value);
+    });
+    function projectFeatureCount(pid) { return store.features.filter(f => f.project_id === pid).length; }
+    function projectTaskCount(pid) { return store.tasks.filter(t => t.project_id === pid && t.status !== 'cancelled').length; }
+    async function deleteProject(id) {
+      if (!confirm('删除项目将同时删除其下所有功能、任务和里程碑，确定删除？')) return;
+      try { await api.del('/api/projects/'+id); await loadAll(); notify('项目已删除','success'); }
+      catch(e) { notify('删除失败: '+e.message,'error'); }
+    }
+    function openProjectModal(p) {
+      if (p) { editingProject.value=p; ['group_id','name','description','status','start_date','end_date','owner'].forEach(k=>projectForm[k]=p[k]??''); projectForm.features=[]; }
+      else { editingProject.value=null; Object.assign(projectForm, { group_id:null, name:'', description:'', status:'research', start_date:'', end_date:'', owner:'', features:[] }); }
+      showProjectModal.value=true;
+    }
+    async function saveProject() {
+      if (!projectForm.name.trim()) return notify('名称不能为空','error');
+      try {
+        if (editingProject.value) {
+          const u = await api.put('/api/projects/'+editingProject.value.id, { group_id:projectForm.group_id, name:projectForm.name.trim(), description:projectForm.description, status:projectForm.status, start_date:projectForm.start_date, end_date:projectForm.end_date, owner:projectForm.owner });
+          Object.assign(editingProject.value, u);
+        } else {
+          const p = await api.post('/api/projects', { group_id:projectForm.group_id, name:projectForm.name.trim(), description:projectForm.description, status:projectForm.status, start_date:projectForm.start_date, end_date:projectForm.end_date, owner:projectForm.owner });
+          // 创建关联功能
+          for (const f of projectForm.features) {
+            if (f.name.trim()) {
+              await api.post('/api/features', { project_id: p.id, name: f.name.trim(), type: f.type, description: f.description || '' });
+            }
+          }
+        }
+        showProjectModal.value=false;
+        await loadAll();
+      } catch(e) { notify('保存失败: '+e.message, 'error'); }
+    }
+
+    const showTaskModal = ref(false); const editingTask = ref(null);
+    const taskForm = reactive({ title:'', project_id:null, feature_id:null, assignee:'', type:'dev', priority:'medium', status:'pending', estimated_days:1, actual_days:0, start_date:'', due_date:'', milestone_id:null, notes:'' });
+    const projectFeatures = computed(() => taskForm.project_id ? store.features.filter(f=>f.project_id===taskForm.project_id) : []);
+    const projectMilestones = computed(() => taskForm.project_id ? store.milestones.filter(m=>m.project_id===taskForm.project_id) : []);
+    function openTaskModal(t) {
+      if (t) { editingTask.value=t; ['title','project_id','feature_id','assignee','type','priority','status','estimated_days','actual_days','start_date','due_date','milestone_id','notes'].forEach(k=>taskForm[k]=t[k]??''); }
+      else { editingTask.value=null; Object.assign(taskForm, { title:'', project_id:kanbanProjectId.value||null, feature_id:null, assignee:'', type:'dev', priority:'medium', status:config.defaultTaskStatus||'pending', estimated_days:1, actual_days:0, start_date:'', due_date:'', milestone_id:null, notes:'' }); }
+      showTaskModal.value=true;
+    }
+    async function saveTask() {
+      if (!taskForm.title.trim()) return notify('任务名称不能为空','error');
+      if (!taskForm.project_id) return notify('请选择项目','error');
+      try {
+        if (editingTask.value) {
+          const u = await api.put('/api/tasks/'+editingTask.value.id, { ...taskForm });
+          Object.assign(editingTask.value, u);
+        } else { await api.post('/api/tasks', { ...taskForm }); }
+        showTaskModal.value=false;
+        await loadAll();
+        if (activeTab.value==='kanban') loadKanban();
+      } catch(e) { notify('保存失败: '+e.message, 'error'); }
+    }
+
+    const showMsModal = ref(false); const editingMs = ref(null);
+    const msForm = reactive({ name:'', project_id:null, date:'', status:'pending', deliverables:'' });
+
+    function openMsModal(m) {
+      if (m) { editingMs.value=m; ['name','project_id','date','status','deliverables'].forEach(k=>msForm[k]=m[k]??''); }
+      else { editingMs.value=null; Object.assign(msForm, { name:'', project_id:msProjectId.value||null, date:'', status:'pending', deliverables:'' }); }
+      showMsModal.value=true;
+    }
+    async function saveMs() {
+      if (!msForm.name.trim()) return notify('名称不能为空','error');
+      if (!msForm.project_id) return notify('请选择项目','error');
+      try {
+        if (editingMs.value) {
+          const u = await api.put('/api/milestones/'+editingMs.value.id, { ...msForm });
+          Object.assign(editingMs.value, u);
+        } else { await api.post('/api/milestones', { ...msForm }); }
+        showMsModal.value=false;
+        await loadAll();
+      } catch(e) { notify('保存失败: '+e.message, 'error'); }
+    }
+
+    const showFeatureManage = ref(false); const featureManageProject = ref(null);
+    const newFeatureForm = reactive({ name:'', type:'dev', description:'' });
+    const editFeatureForm = reactive({ name:'', type:'dev', description:'' });
+    const editingFeatureId = ref(null); const editingNewFeature = ref(false);
+    const projectFeaturesList = computed(() => {
+      if (!featureManageProject.value) return [];
+      return store.features.filter(f => f.project_id === featureManageProject.value.id);
+    });
+
+    async function openFeatureManageModal(p) {
+      featureManageProject.value = p;
+      editingFeatureId.value = null;
+      editingNewFeature.value = false;
+      newFeatureForm.name = ''; newFeatureForm.type = 'dev'; newFeatureForm.description = '';
+      showFeatureManage.value = true;
+    }
+    async function addFeatureToProject() {
+      if (!newFeatureForm.name.trim()) return notify('功能名称不能为空','error');
+      try {
+        await api.post('/api/features', { project_id: featureManageProject.value.id, name: newFeatureForm.name.trim(), type: newFeatureForm.type, description: newFeatureForm.description });
+        newFeatureForm.name = ''; newFeatureForm.type = 'dev'; newFeatureForm.description = '';
+        await loadAll();
+      } catch(e) { notify('添加失败: '+e.message,'error'); }
+    }
+    function startEditFeature(f) {
+      editingFeatureId.value = f.id;
+      editFeatureForm.name = f.name;
+      editFeatureForm.type = f.type;
+      editFeatureForm.description = f.description || '';
+    }
+    async function saveEditFeature(f) {
+      if (!editFeatureForm.name.trim()) return notify('功能名称不能为空','error');
+      try {
+        const u = await api.put('/api/features/'+f.id, { name: editFeatureForm.name.trim(), type: editFeatureForm.type, description: editFeatureForm.description });
+        Object.assign(f, u);
+        editingFeatureId.value = null;
+      } catch(e) { notify('保存失败: '+e.message,'error'); }
+    }
+    function cancelEditFeature() { editingFeatureId.value = null; }
+    async function deleteFeature(id) {
+      if (!confirm('删除功能将同时取消关联任务的归属，确定删除？')) return;
+      try { await api.del('/api/features/'+id); await loadAll(); notify('已删除','success'); }
+      catch(e) { notify('删除失败: '+e.message,'error'); }
+    }
+
+    // Excel
+    const importFile = ref(null);
+    function triggerImport() { importFile.value.click(); }
+    async function handleImport(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData(); fd.append('file', file);
+      try {
+        const r = await fetch('/api/excel/import', { method:'POST', body:fd });
+        const data = await r.json();
+        notify(`导入完成: 项目组${data.imported.groups||0} 项目${data.imported.projects||0} 功能${data.imported.features||0} 里程碑${data.imported.milestones||0} 任务${data.imported.tasks||0}`, 'success');
+        if (data.errors.length) data.errors.slice(0,5).forEach(e=>notify('导入警告: '+e, 'error'));
+        await loadAll();
+      } catch(e) { notify('导入失败: '+e.message, 'error'); }
+      e.target.value = '';
+    }
+    function exportExcel() { window.open('/api/excel/export', '_blank'); }
+
+    // AI
+    const aiPanelOpen = ref(false); const aiLoading = ref(false); const aiInput = ref('');
+    const aiMessages = ref([]);
+
+    function toggleAiPanel() { aiPanelOpen.value=!aiPanelOpen.value; if(aiPanelOpen.value) nextTick(()=>{ const ta=document.querySelector('.ai-panel-footer textarea'); if(ta)ta.focus(); }); }
+    async function sendAiMsg() {
+      if (!aiInput.value.trim() || aiLoading.value) return;
+      const text = aiInput.value.trim();
+      aiInput.value = '';
+      aiMessages.value.push({ role:'user', text });
+      aiLoading.value = true;
+      try {
+        const result = await api.post('/api/ai-edit', { instruction: text });
+        aiMessages.value.push({ role:'assistant', summary: '识别到 '+result.operations.length+' 个操作', operations: result.operations, applied: false, error: null });
+      } catch(e) {
+        aiMessages.value.push({ role:'assistant', summary: 'Error', operations: [], applied: true, error: e.message || String(e) });
+      }
+      aiLoading.value = false;
+      nextTick(() => { const b = document.querySelector('.ai-panel-body'); if(b) b.scrollTop=b.scrollHeight; });
+    }
+    function opTypeClass(op) {
+      const a = op.action;
+      if (a.startsWith('create_')) return 'create';
+      if (a.startsWith('update_')) return 'update';
+      if (a.startsWith('delete_')) return 'delete';
+      return 'clarify';
+    }
+    function hasOps(msg) { return msg.operations && msg.operations.some(o=>o.action!=='clarification'); }
+    function opLabel(op) {
+      const parts = op.action.split('_');
+      const verb = { create:'新建', update:'修改', delete:'删除' }[parts[0]] || parts[0];
+      const entity = { group:'项目组', project:'项目', feature:'功能', task:'任务', milestone:'里程碑' }[parts[1]] || parts[1];
+      const name = (op.current||op.data||{}).name || (op.current||op.data||{}).title || '';
+      return `${verb}${entity}: ${name}`;
+    }
+    async function applyAiOps(msg, mi) {
+      const ops = msg.operations.filter(o=>o.action!=='clarification');
+      if (ops.length===0) return;
+      try {
+        const r = await api.post('/api/ai-edit/apply', { operations: ops });
+        store.groups = r.groups || [];
+        store.projects = (r.projects||[]).map(p=>({...p,group_name:store.groups.find(g=>g.id===p.group_id)?.name||''}));
+        store.features = r.features || [];
+        store.tasks = r.tasks || [];
+        store.milestones = r.milestones || [];
+        msg.applied = true;
+        notify('AI 变更已应用', 'success');
+        const stats = await api.get('/api/dashboard/stats');
+        store.stats = stats;
+        if (activeTab.value==='kanban') loadKanban();
+      } catch(e) { notify('应用失败: '+e.message, 'error'); }
+    }
+
+    function goToProject(p) { activeTab.value='kanban'; kanbanProjectId.value=p.id; loadKanban(); }
+
+    // Keyboard
+    function onKeydown(e) {
+      if (e.ctrlKey && e.shiftKey && e.key==='A') { e.preventDefault(); toggleAiPanel(); }
+      if (e.ctrlKey && e.key==='n') { e.preventDefault(); openTaskModal(); }
+      if (e.key==='Escape') { showProjectModal.value=false; showTaskModal.value=false; showMsModal.value=false; showFeatureManage.value=false; showGroupModal.value=false; }
+    }
+
+    watch(activeTab, v => {
+      if (v==='kanban') loadKanban();
+      if (v==='milestones') loadMilestones();
+      if (v==='tasklist') loadTasks();
+    });
+
+    onMounted(async () => {
+      await loadConfig();
+      await loadAll();
+      // Initialize kanbanTasks keys
+      config.taskStatuses.forEach(s => { kanbanTasks[s.key] = []; });
+      document.addEventListener('keydown', onKeydown);
+    });
+
+    return {
+      store, config, activeTab, tabs, toasts, notify,
+      kanbanProjectId, kanbanGroupId, kanbanTasks, kanbanCols, dragTask, dragOverCol, loadKanban, onDragStart, onDrop,
+      filters, uniqueAssignees, sortField, sortDir, sortedTasks, toggleSort, sortIcon, loadTasks, debounceLoadTasks,
+      editingCell, editVal, editField, startInlineEdit, startInlinePriorityEdit, startInlineStatusEdit, cancelInlineEdit, saveInlineEdit,
+      deleteTask,
+      featureTaskCount, featureProgress, featureEstimatedDays, featureEarnedDays, stageProgress,
+      msProjectId, timelineRange, todayPercent, timelineMonths, msBarStyle, loadMilestones,
+      showGroupModal, editingGroup, groupForm, openGroupModal, editGroup, deleteGroup, saveGroup,
+      projListGroupFilter, filteredProjectList, projectFeatureCount, projectTaskCount, deleteProject,
+      showProjectModal, editingProject, projectForm, openProjectModal, saveProject,
+      showFeatureManage, featureManageProject, projectFeaturesList, newFeatureForm, editFeatureForm, editingFeatureId, openFeatureManageModal, addFeatureToProject, startEditFeature, saveEditFeature, cancelEditFeature, deleteFeature,
+      showTaskModal, editingTask, taskForm, projectFeatures, projectMilestones, openTaskModal, saveTask,
+      showMsModal, editingMs, msForm, openMsModal, saveMs,
+      importFile, triggerImport, handleImport, exportExcel,
+      aiPanelOpen, aiLoading, aiInput, aiMessages, toggleAiPanel, sendAiMsg, opTypeClass, hasOps, opLabel, applyAiOps,
+      projectStatusLabel, projectStatusColor, taskStatusLabel, taskTypeLabel, taskTypeColor, priorityLabel, priorityColor,
+      taskProgress, progressColor, isTaskOverdue, isTaskAtRisk,
+      projectProgress, projectEstimatedDays, phaseRecommendation, goToProject,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
